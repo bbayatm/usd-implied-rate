@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1720"><meta name="description" content="محاسبه نرخ ضمنی تتر به تومان از چند بازار رمزارز">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>نرخ ضمنی دلار</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1720;--panel:#132633;--muted:#9bb0ba;--line:#29414d;--green:#4bd6a0;--red:#ff8c8c}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#102632,var(--bg) 55%);color:#f2f7f8;font-family:Tahoma,Arial,sans-serif;min-height:100vh;padding:24px 16px}
+main{max-width:620px;margin:auto}.brand{color:var(--green);font-size:13px;font-weight:bold;letter-spacing:.3px}.title{font-size:25px;margin:9px 0 4px}.sub{color:var(--muted);font-size:13px;line-height:1.9}
+.card{background:rgba(19,38,51,.94);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:18px;box-shadow:0 12px 35px #0003}
+.caption{color:var(--muted);font-size:13px}.big{font-size:clamp(30px,8vw,42px);font-weight:800;direction:ltr;text-align:center;margin:12px 0;color:var(--green);font-variant-numeric:tabular-nums}
+.unit{text-align:center;color:var(--muted);font-size:12px}
+button{border:0;border-radius:13px;background:var(--green);color:#06241b;font: bold 15px Tahoma;padding:15px 20px;width:100%;margin-top:17px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.stamp{font-size:12px;color:var(--muted);text-align:center;margin-top:13px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.source{font-weight:bold}.detail{font-size:11px;color:var(--muted);margin-top:5px}.value{direction:ltr;text-align:left;font-weight:bold;font-variant-numeric:tabular-nums}.status{font-size:11px;margin-top:5px;color:var(--muted)}.ok{color:var(--green)}.bad{color:var(--red)}
+.note{font-size:12px;color:var(--muted);line-height:2;margin:16px 3px}.foot{font-size:11px;color:#78909b;text-align:center;margin:24px 0}
+</style></head>
+<body><main>
+<div class="brand">MARKET DATA · IRAN</div><h1 class="title">نرخ ضمنی دلار</h1>
+<div class="sub">برآورد نرخ تتر به تومان از قیمت بازار بیت‌کوین و بازار مستقیم تتر</div>
+<section class="card"><div class="caption" style="text-align:center">میانگین منابع موفق</div><div class="big" id="average">—</div><div class="unit">تومان برای هر USDT · میانگین ساده</div>
+<button id="refresh">به‌روزرسانی قیمت‌ها</button><div class="stamp" id="updated">برای دریافت قیمت، دکمه را بزنید</div></section>
+<section class="card"><div style="font-weight:bold;margin-bottom:5px">جزئیات منابع</div>
+<div id="sources">
+<div class="row"><div><div class="source">نوبیتکس</div><div class="detail">BTC/IRT ÷ BTC/USDT ÷ ۱۰</div></div><div class="value">—</div></div>
+<div class="row"><div><div class="source">والکس</div><div class="detail">بازار مستقیم USDT/TMN</div></div><div class="value">—</div></div>
+<div class="row"><div><div class="source">بیت‌پین</div><div class="detail">BTC/IRT ÷ BTC/USDT</div></div><div class="value">—</div></div>
+</div></section>
+<p class="note">این عدد «نرخ ضمنی تتر به تومان» است و الزاماً با نرخ اسکناس دلار، نرخ رسمی یا نرخ معامله در صرافی‌ها برابر نیست. قیمت‌ها ممکن است به‌دلیل تأخیر API یا محدودیت دسترسی مرورگر در دسترس نباشند.</p>
+<div class="foot">به‌روزرسانی فقط با درخواست شما انجام می‌شود.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—';
+const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+const num=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null};
+async function nobitex(){const [a,b]=await Promise.all([get('https://api.nobitex.ir/v3/orderbook/BTCIRT'),get('https://api.nobitex.ir/v3/orderbook/BTCUSDT')]);const rial=num(a.lastTradePrice),usdt=num(b.lastTradePrice);if(!rial||!usdt)throw Error('داده قیمت نامعتبر');return rial/usdt/10}
+async function wallex(){const j=await get('https://api.wallex.ir/v1/markets');const symbols=j?.result?.symbols??j?.result??{};let m=symbols.USDTTMN??symbols.USDT_TM​​N??symbols.USDTIRT;if(Array.isArray(symbols))m=symbols.find(x=>/USDT.?TMN|USDT.?IRT/i.test(x.symbol??x.pair??''));const p=num(m?.stats?.lastPrice??m?.lastPrice??m?.price);if(!p)throw Error('جفت‌ارز USDT/TMN پیدا نشد');return p}
+async function bitpin(){const j=await get('https://api.bitpin.ir/v1/mkt/markets/');const arr=Array.isArray(j)?j:(j?.results??j?.data??[]);const find=(s)=>arr.find(x=>String(x.code??x.symbol??x.market??'').toUpperCase()===s);const a=find('BTC_IRT'),b=find('BTC_USDT');const p=x=>num(x?.price??x?.last_price??x?.lastPrice);const rial=p(a),usdt=p(b);if(!rial||!usdt)throw Error('بازارهای BTC پیدا نشدند');return rial/usdt}
+const providers=[['نوبیتکس',nobitex],['والکس',wallex],['بیت‌پین',bitpin]];
+function render(results){$('sources').innerHTML=results.map(x=>'<div class="row"><div><div class="source">'+x.name+'</div><div class="status '+(x.error?'bad':'ok')+'">'+(x.error?x.error:'دریافت موفق')+'</div></div><div class="value">'+(x.error?'—':fmt(x.value))+'</div></div>').join('');const values=results.filter(x=>!x.error).map(x=>x.value);$('average').textContent=values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length):'—'}
+async function refresh(){const btn=$('refresh');btn.disabled=true;btn.textContent='در حال دریافت…';$('updated').textContent='در حال دریافت اطلاعات از بازارها';const results=await Promise.all(providers.map(async([name,fn])=>{try{return{name,value:await fn()}}catch(e){return{name,error:e.message||'خطا در دریافت داده'}}}));render(results);$('updated').textContent='آخرین بررسی: '+new Date().toLocaleString('fa-IR');btn.disabled=false;btn.textContent='به‌روزرسانی قیمت‌ها'}
+$('refresh').addEventListener('click',refresh);
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
