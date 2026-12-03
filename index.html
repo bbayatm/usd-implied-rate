@@ -20,15 +20,10 @@ button:disabled{opacity:.55;cursor:wait}.stamp{font-size:12px;color:var(--muted)
 <body><main>
 <div class="brand">MARKET DATA · IRAN</div><h1 class="title">نرخ ضمنی دلار</h1>
 <div class="sub">برآورد قیمت لحظه‌ای دلار بر پایه نسبت قیمت بیت‌کوین در بازار تومانی و تتری</div>
-<section class="card"><div class="caption" style="text-align:center">میانگین منابع موفق</div><div class="big" id="average">—</div><div class="unit">قیمت لحظه‌ای دلار · تومان (برآورد محاسباتی)</div>
+<section class="card"><div class="caption" style="text-align:center">قیمت برآوردی دلار</div><div class="big" id="average">—</div><div class="unit">تومان · محاسبه‌شده از نسبت قیمت بیت‌کوین در دو بازار</div>
 <button id="refresh">به‌روزرسانی قیمت‌ها</button><div class="stamp" id="updated">برای دریافت قیمت، دکمه را بزنید</div></section>
-<section class="card"><div style="font-weight:bold;margin-bottom:5px">جزئیات منابع</div>
-<div id="sources">
-<div class="row"><div><div class="source">نوبیتکس</div><div class="detail">BTC/IRT ÷ BTC/USDT ÷ ۱۰</div></div><div class="value">—</div></div>
-<div class="row"><div><div class="source">والکس</div><div class="detail">بازار مستقیم USDT/TMN</div></div><div class="value">—</div></div>
-<div class="row"><div><div class="source">بیت‌پین</div><div class="detail">BTC/IRT ÷ BTC/USDT</div></div><div class="value">—</div></div>
-</div></section>
-<p class="note">این عدد «نرخ ضمنی تتر به تومان» است و الزاماً با نرخ اسکناس دلار، نرخ رسمی یا نرخ معامله در صرافی‌ها برابر نیست. قیمت‌ها ممکن است به‌دلیل تأخیر API یا محدودیت دسترسی مرورگر در دسترس نباشند.</p>
+<section class="card" id="sourceCard" hidden><div style="font-weight:bold;margin-bottom:5px">جزئیات منابع</div><div id="sources"></div></section>
+<p class="note">این عدد برآورد محاسباتی نرخ دلار به تومان است و الزاماً با نرخ اسکناس دلار یا نرخ رسمی برابر نیست. محاسبه بر پایه نسبت قیمت بیت‌کوین در بازار تومانی به قیمت آن در بازار تتری انجام می‌شود.</p>
 <div class="foot">به‌روزرسانی فقط با درخواست شما انجام می‌شود.</div>
 </main>
 <script>
@@ -37,10 +32,8 @@ const fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—';
 const get=async url=>{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
 const num=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:null};
 async function nobitex(){const [a,b]=await Promise.all([get('https://apiv2.nobitex.ir/v3/orderbook/BTCIRT'),get('https://apiv2.nobitex.ir/v3/orderbook/BTCUSDT')]);const rial=num(a.lastTradePrice),usdt=num(b.lastTradePrice);if(!rial||!usdt)throw Error('داده قیمت نامعتبر');return rial/usdt/10}
-async function wallex(){const to=Math.floor(Date.now()/1000),from=to-7200;const j=await get('https://api.wallex.ir/v1/udf/history?symbol=USDTTMN&resolution=1&from='+from+'&to='+to);if(j?.s!=='ok'||!Array.isArray(j.c)||!j.c.length)throw Error('داده بازار USDTTMN از والکس دریافت نشد');const p=num(j.c[j.c.length-1]);if(!p)throw Error('قیمت دریافتی والکس معتبر نیست');return p}
-async function bitpin(){const j=await get('https://api.bitpin.ir/v1/mkt/markets/');const arr=Array.isArray(j)?j:(j?.results??j?.data??[]);const find=(s)=>arr.find(x=>String(x.code??x.symbol??x.market??'').toUpperCase()===s);const a=find('BTC_IRT'),b=find('BTC_USDT');const p=x=>num(x?.price??x?.last_price??x?.lastPrice);const rial=p(a),usdt=p(b);if(!rial||!usdt)throw Error('بازارهای BTC پیدا نشدند');return rial/usdt}
-const providers=[['نوبیتکس',nobitex],['والکس',wallex],['بیت‌پین',bitpin]];
-function render(results){$('sources').innerHTML=results.map(x=>'<div class="row"><div><div class="source">'+x.name+'</div><div class="status '+(x.error?'bad':'ok')+'">'+(x.error?x.error:'دریافت موفق')+'</div></div><div class="value">'+(x.error?'—':fmt(x.value))+'</div></div>').join('');const values=results.filter(x=>!x.error).map(x=>x.value);$('average').textContent=values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length):'—'}
+const providers=[['نوبیتکس',nobitex]];
+function render(results){const values=results.filter(x=>!x.error).map(x=>x.value);$('average').textContent=values.length?fmt(values.reduce((a,b)=>a+b,0)/values.length):'—';const showSources=values.length>=2;$('sourceCard').hidden=!showSources;if(showSources){$('sources').innerHTML=results.filter(x=>!x.error).map(x=>'<div class="row"><div><div class="source">'+x.name+'</div><div class="status ok">دریافت موفق</div></div><div class="value">'+fmt(x.value)+'</div></div>').join('')}}
 async function refresh(){const btn=$('refresh');btn.disabled=true;btn.textContent='در حال دریافت…';$('updated').textContent='در حال دریافت اطلاعات از بازارها';const results=await Promise.all(providers.map(async([name,fn])=>{try{return{name,value:await fn()}}catch(e){return{name,error:e.message||'خطا در دریافت داده'}}}));render(results);$('updated').textContent='آخرین بررسی: '+new Date().toLocaleString('fa-IR');btn.disabled=false;btn.textContent='به‌روزرسانی قیمت‌ها'}
 $('refresh').addEventListener('click',refresh);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
